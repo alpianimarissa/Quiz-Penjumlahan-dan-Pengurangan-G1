@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Garasi Matematika: Operasi Bersusun</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            /* Latar belakang langit cerah dengan pola halus lintasan */
+            background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 55%, #86efac 55%, #4ade80 100%);
+            touch-action: manipulation;
+        }
+        .math-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Garis batas hitam-kuning ala rambu lalu lintas/garasi */
+        .hazard-stripe {
+            background: repeating-linear-gradient(
+                -45deg,
+                #facc15,
+                #facc15 12px,
+                #1e293b 12px,
+                #1e293b 24px
+            );
+        }
+        /* Lintasan aspal untuk progress bar */
+        .road-track {
+            background-color: #334155;
+            position: relative;
+        }
+        .road-dashes {
+            background-image: linear-gradient(to right, #f8fafc 50%, transparent 50%);
+            background-size: 16px 3px;
+            background-repeat: repeat-x;
+            background-position: center;
+        }
+        /* Animasi pop-in untuk angka simpan/pinjam & badge */
+        .pop-in {
+            animation: popIn 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        /* Animasi truk memantul lembut saat diam */
+        .truck-bounce {
+            animation: truckBounce 1.2s ease-in-out infinite;
+        }
+        @keyframes truckBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-2px); }
+        }
+        /* Animasi awan bergerak di latar belakang */
+        .cloud-drift {
+            animation: drift 18s linear infinite;
+        }
+        @keyframes drift {
+            0% { transform: translateX(-10vw); }
+            100% { transform: translateX(110vw); }
+        }
+        /* Animasi truk melaju melewati area soal saat transisi timer */
+        @keyframes driveAcross {
+            0% { transform: translateX(-60%); }
+            100% { transform: translateX(120%); }
+        }
+        .truck-pass-active {
+            animation: driveAcross 3s linear forwards;
+        }
+        .strike-through {
+            position: relative;
+            color: #94a3b8;
+        }
+        .strike-through::after {
+            content: '';
+            position: absolute;
+            left: -4px;
+            right: -4px;
+            top: 50%;
+            height: 4px;
+            background-color: #ef4444;
+            transform: rotate(-20deg);
+            border-radius: 2px;
+        }
+        /* Hilangkan panah default input number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Bayangan tombol 3D agar terasa seperti tombol mainan/dashboard */
+        .btn-3d {
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.2) !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-4 text-slate-800 relative overflow-x-hidden">
+
+    <!-- Dekorasi Awan Latar Belakang -->
+    <div class="fixed top-6 left-0 pointer-events-none opacity-80 cloud-drift" style="animation-duration: 26s;">
+        <svg width="90" height="40" viewBox="0 0 90 40" fill="white"><path d="M20 35h50a12 12 0 0 0 2-23.8A18 18 0 0 0 38 6a14 14 0 0 0-16 14 10 10 0 0 0-2 15z"/></svg>
+    </div>
+    <div class="fixed top-20 left-0 pointer-events-none opacity-60 cloud-drift" style="animation-duration: 36s; animation-delay: -10s;">
+        <svg width="70" height="32" viewBox="0 0 90 40" fill="white"><path d="M20 35h50a12 12 0 0 0 2-23.8A18 18 0 0 0 38 6a14 14 0 0 0-16 14 10 10 0 0 0-2 15z"/></svg>
+    </div>
+
+    <!-- Kontainer Utama (Garasi Balap Matematika) -->
+    <div class="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border-4 border-slate-800 overflow-hidden relative z-10">
+        
+        <!-- Header & Panel Kontrol Dashboard -->
+        <div class="bg-slate-800 px-5 py-3 text-white flex flex-col gap-2.5">
+            <!-- Judul Mini dengan Ikon Truk -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="bg-amber-400 text-slate-900 p-1.5 rounded-xl flex items-center justify-center shadow-sm">
+                        <!-- SVG Ikon Mobil -->
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>
+                    </span>
+                    <span class="font-bold tracking-wide text-amber-400 text-base sm:text-lg">GARASI HITUNG</span>
+                </div>
+                <span id="progressText" class="bg-slate-700 px-3 py-1 rounded-full text-xs font-bold text-amber-300 border border-slate-600">
+                    Lap 1 / 30
+                </span>
+            </div>
+
+            <!-- Tombol Toggle Mode (Operasi & Batas Angka) -->
+            <div class="flex justify-between items-center gap-2">
+                <!-- Pilih Operasi -->
+                <div class="flex bg-slate-900/70 p-1 rounded-xl w-full border border-slate-700">
+                    <button id="btnAdd" onclick="setOp('+')" class="flex-1 py-1.5 rounded-lg font-bold text-lg transition-all bg-amber-400 text-slate-900 shadow-sm">+</button>
+                    <button id="btnSub" onclick="setOp('-')" class="flex-1 py-1.5 rounded-lg font-bold text-lg transition-all text-slate-300 hover:text-white">−</button>
+                </div>
+                <!-- Pilih Batas Angka -->
+                <div class="flex bg-slate-900/70 p-1 rounded-xl w-full border border-slate-700">
+                    <button id="btnMax20" onclick="setMax(20)" class="flex-1 py-1.5 rounded-lg font-bold text-sm transition-all bg-sky-400 text-slate-900 shadow-sm">≤ 20</button>
+                    <button id="btnMax100" onclick="setMax(100)" class="flex-1 py-1.5 rounded-lg font-bold text-sm transition-all text-slate-300 hover:text-white">≤ 100</button>
+                </div>
+            </div>
+
+            <!-- Lintasan Progress Bar dengan Truk Bergerak -->
+            <div class="mt-2 pt-3 pb-1 px-1">
+                <div class="road-track h-4 rounded-full w-full flex items-center relative shadow-inner border border-slate-600">
+                    <!-- Garis marka putus-putus -->
+                    <div class="road-dashes w-full h-1 absolute left-0"></div>
+                    <!-- Progres warna lintasan yang sudah dilalui -->
+                    <div id="progressBar" class="bg-emerald-500/80 h-full rounded-l-full transition-all duration-500 relative z-0" style="width: 3.33%"></div>
+                    
+                    <!-- Bendera Finis -->
+                    <div class="absolute -right-1 -top-3 text-base z-10" title="Finis">🏁</div>
+
+                    <!-- Truk Kargo SVG yang melaju -->
+                    <div id="truckMarker" class="absolute -top-5 z-20 transition-all duration-500 ease-out truck-bounce" style="left: calc(3.33% - 14px);">
+                        <svg width="34" height="24" viewBox="0 0 38 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Bak Truk -->
+                            <rect x="2" y="4" width="20" height="14" rx="2" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                            <!-- Kabin Truk -->
+                            <path d="M22 9H30L35 14V18H22V9Z" fill="#ef4444" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
+                            <!-- Kaca Depan -->
+                            <path d="M24 11H29L32 14H24V11Z" fill="#bae6fd"/>
+                            <!-- Roda -->
+                            <circle cx="9" cy="19" r="3.5" fill="#1e293b" stroke="#f8fafc" stroke-width="1.5"/>
+                            <circle cx="29" cy="19" r="3.5" fill="#1e293b" stroke="#f8fafc" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pita Rambu Hitam-Kuning -->
+        <div class="hazard-stripe h-2.5 w-full"></div>
+
+        <!-- Area Operasi Bersusun (Bengkel Hitung) -->
+        <div id="quizArea" class="px-6 py-4 flex flex-col items-center justify-center bg-slate-50 relative overflow-hidden">
+            
+            <!-- Animasi Truk Lewat saat transisi soal -->
+            <div id="truckPassOverlay" class="hidden pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 flex items-center">
+                <div class="flex items-center drop-shadow-xl">
+                    <!-- Asap Knalpot -->
+                    <div class="flex gap-1 mr-1 opacity-75">
+                        <span class="w-3 h-3 rounded-full bg-slate-300"></span>
+                        <span class="w-4 h-4 rounded-full bg-slate-200 -mt-2"></span>
+                    </div>
+                    <!-- Truk Besar SVG -->
+                    <svg width="170" height="90" viewBox="0 0 170 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Bak Kargo -->
+                        <rect x="6" y="12" width="102" height="54" rx="8" fill="#facc15" stroke="#1e293b" stroke-width="5"/>
+                        <rect x="16" y="22" width="82" height="34" rx="4" fill="#fef08a"/>
+                        <text x="57" y="45" text-anchor="middle" fill="#1e293b" font-family="Fredoka, sans-serif" font-weight="700" font-size="16">HEBAT!</text>
+                        <!-- Kabin Depan -->
+                        <path d="M108 26H138L160 46V66H108V26Z" fill="#ef4444" stroke="#1e293b" stroke-width="5" stroke-linejoin="round"/>
+                        <!-- Kaca Depan -->
+                        <path d="M116 33H134L149 46H116V33Z" fill="#bae6fd" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+                        <!-- Lampu Depan -->
+                        <rect x="156" y="52" width="8" height="8" rx="2" fill="#fef08a" stroke="#1e293b" stroke-width="2"/>
+                        <!-- Roda Belakang & Depan -->
+                        <circle cx="38" cy="70" r="14" fill="#1e293b" stroke="#f8fafc" stroke-width="4"/>
+                        <circle cx="38" cy="70" r="4" fill="#94a3b8"/>
+                        <circle cx="132" cy="70" r="14" fill="#1e293b" stroke="#f8fafc" stroke-width="4"/>
+                        <circle cx="132" cy="70" r="4" fill="#94a3b8"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Grid Bersusun (Dinamis 3 atau 4 Kolom agar selalu lurus) -->
+            <div id="mathGrid" class="math-font grid grid-cols-3 gap-x-3 gap-y-1.5 items-center text-center select-none w-full max-w-[460px] bg-white px-6 py-4 rounded-3xl border-2 border-slate-200 shadow-sm">
+                
+                <!-- Baris 1: Label Tempat (Bergaya Pill Lengkap) -->
+                <div class="text-xs font-sans font-bold text-slate-400"></div>
+                <div id="labelR" class="text-[10px] sm:text-[11px] font-sans font-bold text-sky-700 bg-sky-100 rounded-lg py-1 px-1 tracking-wide hidden border border-sky-200 whitespace-nowrap">RATUSAN (R)</div>
+                <div class="text-[10px] sm:text-[11px] font-sans font-bold text-amber-700 bg-amber-100 rounded-lg py-1 px-1 tracking-wide border border-amber-200 whitespace-nowrap">PULUHAN (P)</div>
+                <div class="text-[10px] sm:text-[11px] font-sans font-bold text-emerald-700 bg-emerald-100 rounded-lg py-1 px-1 tracking-wide border border-emerald-200 whitespace-nowrap">SATUAN (S)</div>
+
+                <!-- Baris 2: Kotak Simpan / Pinjam -->
+                <div class="h-12 flex items-center justify-center">
+                    <span class="text-xs text-slate-400 font-sans font-bold hidden sm:inline"></span>
+                </div>
+                <div id="spacerCarryR" class="h-12 hidden"></div>
+                <div class="h-12 flex items-center justify-center">
+                    <input type="text" id="carryP" maxlength="2" inputmode="numeric" placeholder="?" 
+                        class="w-12 h-11 text-center text-xl font-bold rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 text-amber-700 focus:outline-none focus:border-amber-500 focus:bg-white transition-all hidden">
+                </div>
+                <div class="h-12 flex items-center justify-center">
+                    <input type="text" id="carryS" maxlength="2" inputmode="numeric" placeholder="?" 
+                        class="w-12 h-11 text-center text-xl font-bold rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50 text-emerald-700 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all hidden">
+                </div>
+
+                <!-- Baris 3: Angka Pertama -->
+                <div class="h-14"></div>
+                <div id="spacerTopR" class="h-14 hidden"></div>
+                <div id="topP" class="text-5xl font-extrabold h-14 flex items-center justify-center text-slate-800"></div>
+                <div id="topS" class="text-5xl font-extrabold h-14 flex items-center justify-center text-slate-800"></div>
+
+                <!-- Baris 4: Operator & Angka Kedua -->
+                <div id="opSymbol" class="text-5xl font-extrabold h-14 flex items-center justify-center text-red-500">+</div>
+                <div id="spacerBotR" class="h-14 hidden"></div>
+                <div id="botP" class="text-5xl font-extrabold h-14 flex items-center justify-center text-slate-800"></div>
+                <div id="botS" class="text-5xl font-extrabold h-14 flex items-center justify-center text-slate-800"></div>
+
+                <!-- Garis Pemisah Ala Jalan Aspal -->
+                <div id="dividerLine" class="col-span-3 h-2 bg-slate-800 rounded-full my-1 relative flex items-center justify-center overflow-hidden">
+                    <div class="w-full h-0.5 road-dashes opacity-80"></div>
+                </div>
+
+                <!-- Baris 5: Jawaban -->
+                <div class="h-16 flex items-center justify-center text-slate-400 font-bold text-2xl">=</div>
+                <div id="wrapAnsR" class="h-16 flex items-center justify-center hidden">
+                    <input type="text" id="ansR" maxlength="1" inputmode="numeric" 
+                        class="w-14 h-14 text-center text-4xl font-extrabold rounded-2xl border-2 border-slate-300 bg-slate-50 shadow-inner focus:outline-none focus:border-sky-500 focus:bg-white focus:ring-4 focus:ring-sky-100 transition-all">
+                </div>
+                <div id="wrapAnsP" class="h-16 flex items-center justify-center">
+                    <input type="text" id="ansP" maxlength="1" inputmode="numeric" 
+                        class="w-14 h-14 text-center text-4xl font-extrabold rounded-2xl border-2 border-slate-300 bg-slate-50 shadow-inner focus:outline-none focus:border-amber-500 focus:bg-white focus:ring-4 focus:ring-amber-100 transition-all">
+                </div>
+                <div class="h-16 flex items-center justify-center">
+                    <input type="text" id="ansS" maxlength="1" inputmode="numeric" 
+                        class="w-14 h-14 text-center text-4xl font-extrabold rounded-2xl border-2 border-slate-300 bg-slate-50 shadow-inner focus:outline-none focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100 transition-all">
+                </div>
+            </div>
+
+            <!-- Feedback Simpel (Icon/Visual) -->
+            <div id="statusBadge" class="mt-3 h-8 flex items-center justify-center font-bold text-sm rounded-full px-5 transition-all opacity-0 shadow-sm">
+                <!-- Pesan singkat -->
+            </div>
+
+        </div>
+
+        <!-- Layar Selesai Kuis (Podium Juara) -->
+        <div id="finishArea" class="p-6 flex flex-col items-center justify-center min-h-[260px] hidden text-center bg-slate-50">
+            <div class="text-6xl mb-3 animate-bounce">🏆</div>
+            <div class="flex items-center gap-2 text-2xl font-extrabold text-slate-800 mb-1">
+                <span>🏁</span> 30 / 30 Finis! <span>🏁</span>
+            </div>
+            <div class="text-sm text-slate-500 mb-6 font-medium">Luar biasa! Truk kamu berhasil sampai garis finis dengan sempurna!</div>
+            <button onclick="resetQuiz()" class="btn-3d py-3 px-8 rounded-2xl font-bold text-slate-900 bg-amber-400 hover:bg-amber-300 border-2 border-slate-800 shadow-[0_4px_0_#1e293b]">
+                ↻ Balapan Lagi
+            </button>
+        </div>
+
+        <!-- Tombol Aksi Dashboard -->
+        <div id="actionButtons" class="px-5 py-3 bg-slate-200 border-t-2 border-slate-300 grid grid-cols-3 gap-3">
+            <button onclick="showGuide()" class="btn-3d py-3 px-2 rounded-2xl font-bold text-slate-900 bg-amber-400 hover:bg-amber-300 border-2 border-slate-800 shadow-[0_4px_0_#1e293b] text-xs sm:text-sm">
+                💡 Cara Tulis
+            </button>
+            <button onclick="checkAnswer()" class="btn-3d py-3 px-2 rounded-2xl font-bold text-white bg-emerald-500 hover:bg-emerald-400 border-2 border-slate-800 shadow-[0_4px_0_#1e293b] text-xs sm:text-sm">
+                ✓ Cek Gas!
+            </button>
+            <button onclick="resetQuiz()" class="btn-3d py-3 px-2 rounded-2xl font-bold text-white bg-sky-500 hover:bg-sky-400 border-2 border-slate-800 shadow-[0_4px_0_#1e293b] text-xs sm:text-sm">
+                ↻ Ulang
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        let currentOp = '+';
+        let currentMax = 20;
+        let num1 = 0;
+        let num2 = 0;
+        let result = 0;
+
+        // Status Kuis 30 Soal
+        const TOTAL_QUESTIONS = 30;
+        let currentQ = 1;
+        let isTransitioning = false;
+        let countdownTimer = null;
+
+        // Elemen DOM
+        const elMathGrid = document.getElementById('mathGrid');
+        const elDividerLine = document.getElementById('dividerLine');
+        const elLabelR = document.getElementById('labelR');
+        const elSpacerCarryR = document.getElementById('spacerCarryR');
+        const elSpacerTopR = document.getElementById('spacerTopR');
+        const elSpacerBotR = document.getElementById('spacerBotR');
+        const elWrapAnsR = document.getElementById('wrapAnsR');
+
+        const elTopP = document.getElementById('topP');
+        const elTopS = document.getElementById('topS');
+        const elBotP = document.getElementById('botP');
+        const elBotS = document.getElementById('botS');
+        const elOp = document.getElementById('opSymbol');
+        
+        const elCarryP = document.getElementById('carryP');
+        const elCarryS = document.getElementById('carryS');
+        
+        const elAnsR = document.getElementById('ansR');
+        const elAnsP = document.getElementById('ansP');
+        const elAnsS = document.getElementById('ansS');
+        
+        const elStatus = document.getElementById('statusBadge');
+        const elProgressText = document.getElementById('progressText');
+        const elProgressBar = document.getElementById('progressBar');
+        const elTruckMarker = document.getElementById('truckMarker');
+        const elTruckPassOverlay = document.getElementById('truckPassOverlay');
+        const elQuizArea = document.getElementById('quizArea');
+        const elFinishArea = document.getElementById('finishArea');
+        const elActionButtons = document.getElementById('actionButtons');
+
+        function setOp(op) {
+            currentOp = op;
+            document.getElementById('btnAdd').className = op === '+' 
+                ? 'flex-1 py-1.5 rounded-lg font-bold text-lg transition-all bg-amber-400 text-slate-900 shadow-sm'
+                : 'flex-1 py-1.5 rounded-lg font-bold text-lg transition-all text-slate-300 hover:text-white';
+            document.getElementById('btnSub').className = op === '-' 
+                ? 'flex-1 py-1.5 rounded-lg font-bold text-lg transition-all bg-amber-400 text-slate-900 shadow-sm'
+                : 'flex-1 py-1.5 rounded-lg font-bold text-lg transition-all text-slate-300 hover:text-white';
+            resetQuiz();
+        }
+
+        function setMax(max) {
+            currentMax = max;
+            document.getElementById('btnMax20').className = max === 20 
+                ? 'flex-1 py-1.5 rounded-lg font-bold text-sm transition-all bg-sky-400 text-slate-900 shadow-sm'
+                : 'flex-1 py-1.5 rounded-lg font-bold text-sm transition-all text-slate-300 hover:text-white';
+            document.getElementById('btnMax100').className = max === 100 
+                ? 'flex-1 py-1.5 rounded-lg font-bold text-sm transition-all bg-sky-400 text-slate-900 shadow-sm'
+                : 'flex-1 py-1.5 rounded-lg font-bold text-sm transition-all text-slate-300 hover:text-white';
+            resetQuiz();
+        }
+
+        function resetQuiz() {
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            currentQ = 1;
+            isTransitioning = false;
+            elQuizArea.classList.remove('hidden');
+            elActionButtons.classList.remove('hidden');
+            elFinishArea.classList.add('hidden');
+            updateProgress();
+            generateProblem();
+        }
+
+        function updateProgress() {
+            const qDisplay = Math.min(currentQ, TOTAL_QUESTIONS);
+            const pct = (qDisplay / TOTAL_QUESTIONS) * 100;
+            elProgressText.textContent = `Lap ${qDisplay} / ${TOTAL_QUESTIONS}`;
+            elProgressBar.style.width = `${pct}%`;
+            // Batasi posisi truk agar tidak keluar garis finis
+            const clampedPct = Math.min(Math.max(pct, 3), 94);
+            elTruckMarker.style.left = `calc(${clampedPct}% - 16px)`;
+        }
+
+        function rand(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generateProblem() {
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            // Reset tampilan & input
+            elTopP.classList.remove('strike-through');
+            elTopS.classList.remove('strike-through');
+            
+            elCarryP.value = '';
+            elCarryS.value = '';
+            elCarryP.classList.add('hidden');
+            elCarryS.classList.add('hidden');
+            elCarryP.classList.remove('pop-in', 'ring-2', 'ring-amber-400');
+            elCarryS.classList.remove('pop-in', 'ring-2', 'ring-emerald-400');
+
+            elAnsR.value = '';
+            elAnsP.value = '';
+            elAnsS.value = '';
+            
+            [elAnsR, elAnsP, elAnsS].forEach(el => {
+                el.disabled = false;
+                el.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-700', 'border-red-400', 'bg-red-50');
+            });
+
+            hideStatus();
+
+            if (currentOp === '+') {
+                elOp.textContent = '+';
+                if (currentMax === 20) {
+                    num1 = rand(5, 15);
+                    num2 = rand(2, 20 - num1);
+                } else {
+                    num1 = rand(15, 79);
+                    num2 = rand(12, 100 - num1);
+                }
+                result = num1 + num2;
+            } else {
+                elOp.textContent = '−';
+                if (currentMax === 20) {
+                    num1 = rand(11, 20);
+                    num2 = rand(2, num1 - 1);
+                } else {
+                    num1 = rand(25, 99);
+                    num2 = rand(12, num1 - 5);
+                }
+                result = num1 - num2;
+            }
+
+            // Tampilkan angka atas & bawah
+            const tP = Math.floor(num1 / 10);
+            const tS = num1 % 10;
+            const bP = Math.floor(num2 / 10);
+            const bS = num2 % 10;
+
+            elTopP.textContent = tP > 0 ? tP : '';
+            elTopS.textContent = tS;
+            elBotP.textContent = bP > 0 ? bP : '';
+            elBotS.textContent = bS;
+
+            // Sesuaikan grid kolom (4 kolom jika hasil == 100, 3 kolom jika < 100) agar lurus
+            const showR = result >= 100;
+            elMathGrid.classList.toggle('grid-cols-4', showR);
+            elMathGrid.classList.toggle('grid-cols-3', !showR);
+            elMathGrid.classList.toggle('max-w-[540px]', showR);
+            elMathGrid.classList.toggle('max-w-[460px]', !showR);
+            elDividerLine.classList.toggle('col-span-4', showR);
+            elDividerLine.classList.toggle('col-span-3', !showR);
+            elLabelR.classList.toggle('hidden', !showR);
+            elSpacerCarryR.classList.toggle('hidden', !showR);
+            elSpacerTopR.classList.toggle('hidden', !showR);
+            elSpacerBotR.classList.toggle('hidden', !showR);
+            elWrapAnsR.classList.toggle('hidden', !showR);
+
+            // Tampilkan kotak puluhan HANYA jika jawabannya memiliki puluhan (result >= 10)
+            if (result >= 10) {
+                elAnsP.classList.remove('invisible');
+            } else {
+                elAnsP.classList.add('invisible');
+            }
+
+            // Fokus ke satuan
+            elAnsS.focus();
+        }
+
+        function showGuide() {
+            const tP = Math.floor(num1 / 10);
+            const tS = num1 % 10;
+            const bP = Math.floor(num2 / 10);
+            const bS = num2 % 10;
+
+            elTopP.classList.remove('strike-through');
+            elTopS.classList.remove('strike-through');
+            elCarryP.classList.add('hidden');
+            elCarryS.classList.add('hidden');
+
+            if (currentOp === '+') {
+                if (tS + bS >= 10) {
+                    elCarryP.value = '1';
+                    elCarryP.classList.remove('hidden');
+                    elCarryP.classList.add('pop-in', 'ring-2', 'ring-amber-400');
+                    showStatus(`Simpan 1 di P`, 'bg-amber-100 text-amber-800 border border-amber-300');
+                } else {
+                    showStatus(`Langsung jumlah`, 'bg-sky-100 text-sky-800 border border-sky-300');
+                }
+            } else {
+                if (tS < bS) {
+                    elTopP.classList.add('strike-through');
+                    elTopS.classList.add('strike-through');
+
+                    elCarryP.value = tP - 1;
+                    elCarryP.classList.remove('hidden');
+                    elCarryP.classList.add('pop-in', 'ring-2', 'ring-amber-400');
+
+                    elCarryS.value = tS + 10;
+                    elCarryS.classList.remove('hidden');
+                    elCarryS.classList.add('pop-in', 'ring-2', 'ring-emerald-400');
+
+                    showStatus(`Pinjam 1 dari P`, 'bg-amber-100 text-amber-800 border border-amber-300');
+                } else {
+                    showStatus(`Langsung kurang`, 'bg-sky-100 text-sky-800 border border-sky-300');
+                }
+            }
+        }
+
+        function checkAnswer(auto = false) {
+            if (isTransitioning) return;
+
+            const rVal = elAnsR.value.trim();
+            const pVal = elAnsP.value.trim();
+            const sVal = elAnsS.value.trim();
+
+            if (sVal === '') {
+                if (!auto) elAnsS.focus();
+                return;
+            }
+
+            const userNum = parseInt((rVal || '') + (pVal || '') + sVal, 10);
+
+            if (userNum === result) {
+                isTransitioning = true;
+                [elAnsR, elAnsP, elAnsS].forEach(el => {
+                    el.disabled = true;
+                    if (!el.closest('.hidden') && !el.classList.contains('invisible')) {
+                        el.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-700');
+                        el.classList.remove('border-red-400', 'bg-red-50');
+                    }
+                });
+
+                // Putar animasi truk besar lewat di area soal saat timer berjalan
+                elTruckPassOverlay.classList.remove('hidden', 'truck-pass-active');
+                void elTruckPassOverlay.offsetWidth; // trigger reflow agar animasi bisa berulang
+                elTruckPassOverlay.classList.add('truck-pass-active');
+
+                // Jeda 3 detik pas dengan durasi truk melintas, lalu langsung ganti soal
+                let sisaDetik = 3;
+                showStatus(`✓ MANTAP! Lanjut dalam ${sisaDetik}d...`, 'bg-emerald-100 text-emerald-800 border border-emerald-300');
+
+                countdownTimer = setInterval(() => {
+                    sisaDetik--;
+                    if (sisaDetik > 0) {
+                        showStatus(`✓ MANTAP! Lanjut dalam ${sisaDetik}d...`, 'bg-emerald-100 text-emerald-800 border border-emerald-300');
+                    } else {
+                        clearInterval(countdownTimer);
+                        countdownTimer = null;
+                        elTruckPassOverlay.classList.add('hidden');
+                        elTruckPassOverlay.classList.remove('truck-pass-active');
+                        if (currentQ < TOTAL_QUESTIONS) {
+                            currentQ++;
+                            updateProgress();
+                            generateProblem();
+                        } else {
+                            elQuizArea.classList.add('hidden');
+                            elActionButtons.classList.add('hidden');
+                            elFinishArea.classList.remove('hidden');
+                        }
+                        isTransitioning = false;
+                    }
+                }, 1000);
+            } else if (!auto) {
+                showStatus('✕ REM DULU, COBA LAGI', 'bg-red-100 text-red-800 border border-red-300');
+                [elAnsR, elAnsP, elAnsS].forEach(el => {
+                    if (!el.closest('.hidden') && !el.classList.contains('invisible')) {
+                        el.classList.add('border-red-400', 'bg-red-50');
+                        el.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-700');
+                    }
+                });
+            }
+        }
+
+        function showStatus(text, colorClass) {
+            elStatus.textContent = text;
+            elStatus.className = `mt-3 h-8 flex items-center justify-center font-bold text-sm rounded-full px-5 transition-all pop-in shadow-sm ${colorClass}`;
+        }
+
+        function hideStatus() {
+            elStatus.className = 'mt-3 h-8 flex items-center justify-center font-bold text-sm rounded-full px-5 transition-all opacity-0';
+        }
+
+        function hideStatus() {
+            elStatus.className = 'mt-5 h-9 flex items-center justify-center font-bold text-sm rounded-full px-5 transition-all opacity-0';
+        }
+
+        // Otomatis pindah fokus dari Satuan -> Puluhan -> Ratusan & cek otomatis
+        elAnsS.addEventListener('input', () => {
+            if (elAnsS.value.length === 1 && !elAnsP.classList.contains('invisible')) {
+                elAnsP.focus();
+            }
+            checkAnswer(true);
+        });
+        elAnsP.addEventListener('input', () => {
+            if (elAnsP.value.length === 1 && !elWrapAnsR.classList.contains('hidden')) {
+                elAnsR.focus();
+            }
+            checkAnswer(true);
+        });
+        elAnsR.addEventListener('input', () => {
+            checkAnswer(true);
+        });
+
+        // Mulai dengan kuis 30 soal
+        window.onload = () => {
+            resetQuiz();
+        };
+    </script>
+</body>
+</html>
