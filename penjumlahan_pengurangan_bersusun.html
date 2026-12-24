@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operasi Bersusun Interaktif</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #f0f9ff;
+            touch-action: manipulation;
+        }
+        .math-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Efek transisi halus untuk angka simpan/pinjam */
+        .pop-in {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .strike-through {
+            position: relative;
+            color: #94a3b8;
+        }
+        .strike-through::after {
+            content: '';
+            position: absolute;
+            left: -4px;
+            right: -4px;
+            top: 50%;
+            height: 3px;
+            background-color: #ef4444;
+            transform: rotate(-20deg);
+            border-radius: 2px;
+        }
+        /* Hilangkan panah default input number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 text-slate-800">
+
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border-2 border-sky-100 overflow-hidden">
+        
+        <!-- Header & Toggle Mode -->
+        <div class="bg-sky-500 p-4 text-white flex flex-col gap-3">
+            <div class="flex justify-between items-center gap-2">
+                <!-- Pilih Operasi -->
+                <div class="flex bg-sky-600/60 p-1 rounded-xl w-full">
+                    <button id="btnAdd" onclick="setOp('+')" class="flex-1 py-2 rounded-lg font-bold text-lg transition-all bg-white text-sky-600 shadow-sm">+</button>
+                    <button id="btnSub" onclick="setOp('-')" class="flex-1 py-2 rounded-lg font-bold text-lg transition-all text-white hover:bg-sky-500/50">−</button>
+                </div>
+                <!-- Pilih Batas Angka -->
+                <div class="flex bg-sky-600/60 p-1 rounded-xl w-full">
+                    <button id="btnMax20" onclick="setMax(20)" class="flex-1 py-2 rounded-lg font-bold text-sm transition-all bg-white text-sky-600 shadow-sm">≤ 20</button>
+                    <button id="btnMax100" onclick="setMax(100)" class="flex-1 py-2 rounded-lg font-bold text-sm transition-all text-white hover:bg-sky-500/50">≤ 100</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Area Operasi Bersusun -->
+        <div class="p-6 flex flex-col items-center justify-center min-h-[340px]">
+            
+            <!-- Grid Bersusun (3 Kolom: Operator/Ratusan, Puluhan, Satuan) -->
+            <div class="math-font grid grid-cols-3 gap-x-3 gap-y-2 items-center text-center select-none w-64">
+                
+                <!-- Baris 1: Label Tempat -->
+                <div class="text-xs font-sans font-semibold text-slate-400"></div>
+                <div class="text-xs font-sans font-semibold text-amber-500 tracking-wider">P</div>
+                <div class="text-xs font-sans font-semibold text-emerald-500 tracking-wider">S</div>
+
+                <!-- Baris 2: Kotak Simpan / Pinjam -->
+                <div class="h-12"></div>
+                <div class="h-12 flex items-center justify-center">
+                    <input type="text" id="carryP" maxlength="2" inputmode="numeric" placeholder="?" 
+                        class="w-12 h-11 text-center text-xl font-bold rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 text-amber-600 focus:outline-none focus:border-amber-500 focus:bg-white transition-all hidden">
+                </div>
+                <div class="h-12 flex items-center justify-center">
+                    <input type="text" id="carryS" maxlength="2" inputmode="numeric" placeholder="?" 
+                        class="w-12 h-11 text-center text-xl font-bold rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50 text-emerald-600 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all hidden">
+                </div>
+
+                <!-- Baris 3: Angka Pertama -->
+                <div class="h-14"></div>
+                <div id="topP" class="text-5xl font-bold h-14 flex items-center justify-center text-slate-700"></div>
+                <div id="topS" class="text-5xl font-bold h-14 flex items-center justify-center text-slate-700"></div>
+
+                <!-- Baris 4: Operator & Angka Kedua -->
+                <div id="opSymbol" class="text-5xl font-bold h-14 flex items-center justify-center text-sky-500">+</div>
+                <div id="botP" class="text-5xl font-bold h-14 flex items-center justify-center text-slate-700"></div>
+                <div id="botS" class="text-5xl font-bold h-14 flex items-center justify-center text-slate-700"></div>
+
+                <!-- Garis Pemisah -->
+                <div class="col-span-3 border-b-4 border-slate-800 rounded-full my-1"></div>
+
+                <!-- Baris 5: Jawaban -->
+                <div class="h-16 flex items-center justify-center">
+                    <input type="text" id="ansR" maxlength="1" inputmode="numeric" 
+                        class="w-14 h-14 text-center text-4xl font-bold rounded-2xl border-2 border-slate-200 bg-slate-50 focus:outline-none focus:border-sky-500 focus:bg-white transition-all hidden">
+                </div>
+                <div class="h-16 flex items-center justify-center">
+                    <input type="text" id="ansP" maxlength="1" inputmode="numeric" 
+                        class="w-14 h-14 text-center text-4xl font-bold rounded-2xl border-2 border-slate-200 bg-slate-50 focus:outline-none focus:border-amber-500 focus:bg-white transition-all">
+                </div>
+                <div class="h-16 flex items-center justify-center">
+                    <input type="text" id="ansS" maxlength="1" inputmode="numeric" 
+                        class="w-14 h-14 text-center text-4xl font-bold rounded-2xl border-2 border-slate-200 bg-slate-50 focus:outline-none focus:border-emerald-500 focus:bg-white transition-all">
+                </div>
+            </div>
+
+            <!-- Feedback Simpel (Icon/Visual) -->
+            <div id="statusBadge" class="mt-5 h-8 flex items-center justify-center font-bold text-lg rounded-full px-4 transition-all opacity-0">
+                <!-- Pesan singkat -->
+            </div>
+
+        </div>
+
+        <!-- Tombol Aksi -->
+        <div class="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-3 gap-2">
+            <button onclick="showGuide()" class="py-3 px-2 rounded-2xl font-bold text-amber-700 bg-amber-100 hover:bg-amber-200 active:scale-95 transition-all text-sm">
+                💡 Cara Tulis
+            </button>
+            <button onclick="checkAnswer()" class="py-3 px-2 rounded-2xl font-bold text-white bg-emerald-500 hover:bg-emerald-600 shadow-md shadow-emerald-200 active:scale-95 transition-all text-sm">
+                ✓ Cek
+            </button>
+            <button onclick="generateProblem()" class="py-3 px-2 rounded-2xl font-bold text-white bg-sky-500 hover:bg-sky-600 shadow-md shadow-sky-200 active:scale-95 transition-all text-sm">
+                ↻ Acak
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        let currentOp = '+';
+        let currentMax = 20;
+        let num1 = 0;
+        let num2 = 0;
+        let result = 0;
+
+        // Elemen DOM
+        const elTopP = document.getElementById('topP');
+        const elTopS = document.getElementById('topS');
+        const elBotP = document.getElementById('botP');
+        const elBotS = document.getElementById('botS');
+        const elOp = document.getElementById('opSymbol');
+        
+        const elCarryP = document.getElementById('carryP');
+        const elCarryS = document.getElementById('carryS');
+        
+        const elAnsR = document.getElementById('ansR');
+        const elAnsP = document.getElementById('ansP');
+        const elAnsS = document.getElementById('ansS');
+        
+        const elStatus = document.getElementById('statusBadge');
+
+        function setOp(op) {
+            currentOp = op;
+            document.getElementById('btnAdd').className = op === '+' 
+                ? 'flex-1 py-2 rounded-lg font-bold text-lg transition-all bg-white text-sky-600 shadow-sm'
+                : 'flex-1 py-2 rounded-lg font-bold text-lg transition-all text-white hover:bg-sky-500/50';
+            document.getElementById('btnSub').className = op === '-' 
+                ? 'flex-1 py-2 rounded-lg font-bold text-lg transition-all bg-white text-sky-600 shadow-sm'
+                : 'flex-1 py-2 rounded-lg font-bold text-lg transition-all text-white hover:bg-sky-500/50';
+            generateProblem();
+        }
+
+        function setMax(max) {
+            currentMax = max;
+            document.getElementById('btnMax20').className = max === 20 
+                ? 'flex-1 py-2 rounded-lg font-bold text-sm transition-all bg-white text-sky-600 shadow-sm'
+                : 'flex-1 py-2 rounded-lg font-bold text-sm transition-all text-white hover:bg-sky-500/50';
+            document.getElementById('btnMax100').className = max === 100 
+                ? 'flex-1 py-2 rounded-lg font-bold text-sm transition-all bg-white text-sky-600 shadow-sm'
+                : 'flex-1 py-2 rounded-lg font-bold text-sm transition-all text-white hover:bg-sky-500/50';
+            generateProblem();
+        }
+
+        function rand(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generateProblem() {
+            // Reset tampilan & input
+            elTopP.classList.remove('strike-through');
+            elTopS.classList.remove('strike-through');
+            
+            elCarryP.value = '';
+            elCarryS.value = '';
+            elCarryP.classList.add('hidden');
+            elCarryS.classList.add('hidden');
+            elCarryP.classList.remove('pop-in', 'ring-2', 'ring-amber-400');
+            elCarryS.classList.remove('pop-in', 'ring-2', 'ring-emerald-400');
+
+            elAnsR.value = '';
+            elAnsP.value = '';
+            elAnsS.value = '';
+            elAnsR.classList.add('hidden');
+            
+            [elAnsR, elAnsP, elAnsS].forEach(el => {
+                el.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-700', 'border-red-400', 'bg-red-50');
+            });
+
+            hideStatus();
+
+            if (currentOp === '+') {
+                elOp.textContent = '+';
+                if (currentMax === 20) {
+                    // Sering munculkan menyimpan (cth: 8+7, 14+5)
+                    num1 = rand(5, 15);
+                    num2 = rand(2, 20 - num1);
+                } else {
+                    num1 = rand(15, 79);
+                    num2 = rand(12, 100 - num1);
+                }
+                result = num1 + num2;
+            } else {
+                elOp.textContent = '−';
+                if (currentMax === 20) {
+                    num1 = rand(11, 20);
+                    num2 = rand(2, num1 - 1);
+                } else {
+                    num1 = rand(25, 99);
+                    num2 = rand(12, num1 - 5);
+                }
+                result = num1 - num2;
+            }
+
+            // Tampilkan angka atas & bawah
+            const tP = Math.floor(num1 / 10);
+            const tS = num1 % 10;
+            const bP = Math.floor(num2 / 10);
+            const bS = num2 % 10;
+
+            elTopP.textContent = tP > 0 ? tP : '';
+            elTopS.textContent = tS;
+            elBotP.textContent = bP > 0 ? bP : '';
+            elBotS.textContent = bS;
+
+            // Tampilkan kotak ratusan jika hasil == 100
+            if (result >= 100) {
+                elAnsR.classList.remove('hidden');
+            }
+
+            // Tampilkan kotak puluhan jika perlu
+            if (result >= 10 || tP > 0 || bP > 0) {
+                elAnsP.classList.remove('invisible');
+            } else {
+                elAnsP.classList.add('invisible');
+            }
+
+            // Fokus ke satuan
+            elAnsS.focus();
+        }
+
+        function showGuide() {
+            const tP = Math.floor(num1 / 10);
+            const tS = num1 % 10;
+            const bP = Math.floor(num2 / 10);
+            const bS = num2 % 10;
+
+            elTopP.classList.remove('strike-through');
+            elTopS.classList.remove('strike-through');
+            elCarryP.classList.add('hidden');
+            elCarryS.classList.add('hidden');
+
+            if (currentOp === '+') {
+                // Cek apakah ada teknik menyimpan
+                if (tS + bS >= 10) {
+                    elCarryP.value = '1';
+                    elCarryP.classList.remove('hidden');
+                    elCarryP.classList.add('pop-in', 'ring-2', 'ring-amber-400');
+                    showStatus(`Simpan 1 di P`, 'bg-amber-100 text-amber-700');
+                } else {
+                    showStatus(`Langsung jumlah`, 'bg-sky-100 text-sky-700');
+                }
+            } else {
+                // Cek apakah ada teknik meminjam
+                if (tS < bS) {
+                    elTopP.classList.add('strike-through');
+                    elTopS.classList.add('strike-through');
+
+                    elCarryP.value = tP - 1;
+                    elCarryP.classList.remove('hidden');
+                    elCarryP.classList.add('pop-in', 'ring-2', 'ring-amber-400');
+
+                    elCarryS.value = tS + 10;
+                    elCarryS.classList.remove('hidden');
+                    elCarryS.classList.add('pop-in', 'ring-2', 'ring-emerald-400');
+
+                    showStatus(`Pinjam 1 dari P`, 'bg-amber-100 text-amber-700');
+                } else {
+                    showStatus(`Langsung kurang`, 'bg-sky-100 text-sky-700');
+                }
+            }
+        }
+
+        function checkAnswer() {
+            const rVal = elAnsR.value.trim();
+            const pVal = elAnsP.value.trim();
+            const sVal = elAnsS.value.trim();
+
+            if (sVal === '') {
+                elAnsS.focus();
+                return;
+            }
+
+            const userNum = parseInt((rVal || '') + (pVal || '') + sVal, 10);
+
+            if (userNum === result) {
+                showStatus('✓ BENAR', 'bg-emerald-100 text-emerald-700');
+                [elAnsR, elAnsP, elAnsS].forEach(el => {
+                    if (!el.classList.contains('hidden') && !el.classList.contains('invisible')) {
+                        el.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-700');
+                        el.classList.remove('border-red-400', 'bg-red-50');
+                    }
+                });
+            } else {
+                showStatus('✕ COBA LAGI', 'bg-red-100 text-red-700');
+                [elAnsR, elAnsP, elAnsS].forEach(el => {
+                    if (!el.classList.contains('hidden') && !el.classList.contains('invisible')) {
+                        el.classList.add('border-red-400', 'bg-red-50');
+                        el.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-700');
+                    }
+                });
+            }
+        }
+
+        function showStatus(text, colorClass) {
+            elStatus.textContent = text;
+            elStatus.className = `mt-5 h-8 flex items-center justify-center font-bold text-sm rounded-full px-5 transition-all pop-in ${colorClass}`;
+        }
+
+        function hideStatus() {
+            elStatus.className = 'mt-5 h-8 flex items-center justify-center font-bold text-sm rounded-full px-5 transition-all opacity-0';
+        }
+
+        // Otomatis pindah fokus dari Satuan -> Puluhan -> Ratusan
+        elAnsS.addEventListener('input', () => {
+            if (elAnsS.value.length === 1 && !elAnsP.classList.contains('invisible')) {
+                elAnsP.focus();
+            }
+        });
+        elAnsP.addEventListener('input', () => {
+            if (elAnsP.value.length === 1 && !elAnsR.classList.contains('hidden')) {
+                elAnsR.focus();
+            }
+        });
+
+        // Mulai dengan soal pertama
+        window.onload = () => {
+            generateProblem();
+        };
+    </script>
+</body>
+</html>
